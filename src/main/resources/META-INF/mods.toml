@@ -8,7 +8,8 @@ logoFile="babel_logo.png"
 modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
-authors="susen36"
+authors="SuSen36,SuSanLin"
+credits="doggo大虫,Meoyuta,蚀心EroCardia"
 description='''
 Babel — Arknights Common Library.
 '''

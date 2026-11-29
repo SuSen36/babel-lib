@@ -2,7 +2,7 @@
 
 本文面向需要依赖 Babel 的模组作者，说明对外稳定接口、事件时机与扩展流程。示例基于 Forge 1.20.1 与 Java 17。
 
-当前开发版本为 `1.2.81`。重构将分阶段推进到 `1.3.0`；[重构迁移指南](api-migration-1.3.0.md) 记录已落地的变化。从 `1.2.6` 升级时，使用旧签名的模组需重新编译。
+当前开发版本为 `1.2.89`。重构将分阶段推进到 `1.3.0`；[重构迁移指南](api-migration-1.3.0.md) 记录已落地的变化。从 `1.2.6` 升级时，使用旧签名的模组需重新编译。
 
 ## 目录
 
@@ -24,23 +24,25 @@
 
 ## 依赖引入
 
-发布到本地 Maven 仓库后可这样依赖：
+在包含此修复的 Babel 检出目录中先运行 `./gradlew runData`，再运行 `./gradlew publishToMavenLocal`（Windows 使用 `gradlew.bat`）。下游 Forge 模组保留自己的 `minecraft` 依赖，并添加：
 
 ```groovy
+repositories { mavenLocal() }
+
 dependencies {
-    implementation fg.deobf("com.susen36.babel:babel-lib:1.2.81")
+    implementation fg.deobf("com.susen36.babel:babel-lib:1.2.89")
 }
 ```
 
-或使用 JitPack 构建（以构建页显示的实际坐标为准）：
+版本号应与所发布检出的 `gradle.properties` 中 `mod_version` 一致；旧提交生成的 POM 不会自动修复。不需要设置 `transitive = false`。
+
+JitPack 使用单项目坐标。待包含此修复的提交在 JitPack 构建成功后，将下例中的 `<commit>` 替换为该提交的哈希（不是 Maven 本地版本号，不使用 `forge` 子模块）：
 
 ```groovy
-repositories {
-    maven { url = 'https://jitpack.io' }
-}
+repositories { maven { url = 'https://jitpack.io' } }
 
 dependencies {
-    implementation fg.deobf('com.github.SuSen36:babel-lib:1.20.1-SNAPSHOT')
+    implementation fg.deobf('com.github.SuSen36:babel-lib:<commit>')
 }
 ```
 

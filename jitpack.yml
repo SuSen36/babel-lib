@@ -2,3 +2,6 @@
 # Forge 1.20.1 需要 Java 17 toolchain
 jdk:
   - openjdk17
+install:
+  - bash gradlew runData
+  - bash gradlew publishToMavenLocal -PpublicationGroup="$GROUP" -PpublicationVersion="$VERSION"

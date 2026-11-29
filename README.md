@@ -5,7 +5,7 @@
 [![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1-62B47A.svg)](#环境要求)
 [![Forge](https://img.shields.io/badge/Forge-47.1.47%2B-orange.svg)](#环境要求)
 [![Java](https://img.shields.io/badge/Java-17-blue.svg)](#环境要求)
-[![Version](https://img.shields.io/badge/version-1.2.81-lightgrey.svg)](gradle.properties)
+[![Version](https://img.shields.io/badge/version-1.2.89-lightgrey.svg)](gradle.properties)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
 ---
@@ -118,7 +118,7 @@ gradlew.bat build
 ./gradlew build
 ```
 
-产物：`build/libs/babellib-1.20.1-forge-1.2.81.jar`。
+产物：`build/libs/babellib-1.20.1-forge-1.2.89.jar`。
 
 常用任务：
 
@@ -202,7 +202,7 @@ gradlew.bat build
 
 ## 开发者 API
 
-当前开发版本为 `1.2.81`，重构目标为 `1.5.0`。本次已修改事件 API；从 `1.2.6` 升级的模组若使用了受影响的签名，需重新编译，详见[重构迁移指南](docs/api-migration-1.3.0.md)。完整的依赖引入、事件时机与扩展流程见 [`docs/developer-guide.md`](docs/developer-guide.md)。
+当前开发版本为 `1.2.89`，重构目标为 `1.5.0`。本次已修改事件 API；从 `1.2.6` 升级的模组若使用了受影响的签名，需重新编译，详见[重构迁移指南](docs/api-migration-1.3.0.md)。完整的依赖引入、事件时机与扩展流程见 [`docs/developer-guide.md`](docs/developer-guide.md)。
 
 对外接口集中在 `api`（事件）、`collectible`（收藏品框架）、`elemental`（EPManager 等）、`capability` 与 `difficulty`；`client`、`mixin`、`datagen`、`init` 属内部实现，升级时可能变动。
 
@@ -274,23 +274,25 @@ if (health != null) {
 
 ### 作为依赖引入
 
-发布到本地仓库后依赖：
+在包含此修复的 Babel 检出目录中先运行 `./gradlew runData`，再运行 `./gradlew publishToMavenLocal`（Windows 使用 `gradlew.bat`）。下游 Forge 模组保留自己的 `minecraft` 依赖，并添加：
 
 ```groovy
+repositories { mavenLocal() }
+
 dependencies {
-    implementation fg.deobf("com.susen36.babel:babel-lib:1.2.81")
+    implementation fg.deobf("com.susen36.babel:babel-lib:1.2.89")
 }
 ```
 
-或直接使用 JitPack（分支构建，坐标为 `com.github.SuSen36:babel-lib:1.20.1-SNAPSHOT`，首次使用请以 JitPack 构建页显示的实际坐标为准）：
+版本号应与所发布检出的 `gradle.properties` 中 `mod_version` 一致；旧提交生成的 POM 不会自动修复。不需要设置 `transitive = false`。
+
+JitPack 使用单项目坐标。待包含此修复的提交在 JitPack 构建成功后，将下例中的 `<commit>` 替换为该提交的哈希（不是 Maven 本地版本号，不使用 `forge` 子模块）：
 
 ```groovy
-repositories {
-    maven { url = 'https://jitpack.io' }
-}
+repositories { maven { url = 'https://jitpack.io' } }
 
 dependencies {
-    implementation fg.deobf('com.github.SuSen36:babel-lib:1.20.1-SNAPSHOT')
+    implementation fg.deobf('com.github.SuSen36:babel-lib:<commit>')
 }
 ```
 

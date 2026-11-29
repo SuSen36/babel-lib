@@ -181,8 +181,12 @@ tasks.register('sourcesJar', Jar) {
 publishing {
     publications {
         register('mavenJava', MavenPublication) {
+            // JitPack 的提交号或分支版本只用于 Maven 坐标，不改变 mods.toml 的版本。
+            groupId = providers.gradleProperty('publicationGroup').getOrElse(project.group.toString())
+            version = providers.gradleProperty('publicationVersion').getOrElse(project.version.toString())
             from components.java
             artifact sourcesJar
+            fg.component(it)
         }
     }
     repositories {
