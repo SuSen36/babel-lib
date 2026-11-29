@@ -2,7 +2,7 @@
 
 本文面向需要依赖 Babel 的模组作者，说明对外稳定接口、事件时机与扩展流程。示例基于 Forge 1.20.1 与 Java 17。
 
-当前开发版本为 `1.2.68`。重构将分阶段推进到 `1.5.0`；[重构迁移指南](api-migration-1.5.0.md) 记录已落地的变化。从 `1.2.6` 升级时，使用旧签名的模组需重新编译。
+当前开发版本为 `1.2.81`。重构将分阶段推进到 `1.3.0`；[重构迁移指南](api-migration-1.3.0.md) 记录已落地的变化。从 `1.2.6` 升级时，使用旧签名的模组需重新编译。
 
 ## 目录
 
@@ -28,7 +28,7 @@
 
 ```groovy
 dependencies {
-    implementation fg.deobf("com.susen36.babel:babel-lib:1.2.68")
+    implementation fg.deobf("com.susen36.babel:babel-lib:1.2.81")
 }
 ```
 
@@ -74,9 +74,15 @@ dependencies {
 | `CollectibleEvent.Used` / `.Removed` / `.LayerChanged` | 服务端激活 / 整条状态移除（含过期）/ 实际层数变化；读档与客户端同步不重放 | 只读 |
 | `CollectibleDropEvent` | 实体死亡结算收藏品掉落 | 可改概率，设 0 阻止 |
 | `OriginiumIngotDropEvent` | 结算源石锭掉落 | 可改倍率，设 0 阻止 |
-| `LostAndFoundEvent.Pre` / `.Post` | 坎诺特兑换前 / 后 | `Pre` 可取消、可替换获得藏品 |
+| `LostAndFoundEvent.Pre` / `.Post` | 失与得兑换前 / 后（物品入口的 `getTrader()` 为 `null`） | `Pre` 可取消、可替换获得藏品 |
 
 以上玩法事件均发布在 `MinecraftForge.EVENT_BUS`。收藏品声明是加载回调，不是玩法事件。
+
+## 从物品打开失与得
+
+物品在服务端确认允许兑换后，调用 `com.susen36.babel.collectible.LostAndFound.open(serverPlayer)`。由 Babel 通过原版开菜单流程建立独立兑换菜单；主项目无需创建菜单、传 `containerId` 或注册网络包。每次打开只授权该玩家选择一次；取消、重新打开或提交都会使旧资格失效。物品是否消耗、何时消耗由调用方决定。
+
+`new CollectiblesScreen(player)` 仍是客户端只读图鉴。坎诺特宝石仍使用带 `containerId` 的重载，兑换成功后消耗商人本次的失与得机会。两种入口都按藏品注册名兑换，不受列表序号或原版按钮字节宽度限制。网络协议已更新，服务端和客户端须同时升级。
 
 ## 注册收藏品
 
@@ -84,7 +90,7 @@ dependencies {
 
 构造阶段只安装监听器。所有模组构造完成后，Forge 在 `NewRegistryEvent` 阶段执行回调；这时可以保存 `RegistryObject<Item>`，不能取物品实例。在后续物品 `RegisterEvent` 中 Forge 才运行工厂。请在物品注册完成后读取句柄和运行时目录；若尚无声明或已声明的物品还未就绪，目录查询会报错，可以在注册完成后重试。
 
-[完整示例及旧签名迁移](api-migration-1.5.0.md#示例二只用-api-注册自己命名空间的收藏品)。
+[完整示例及旧签名迁移](api-migration-1.3.0.md#示例二只用-api-注册自己命名空间的收藏品)。
 
 ## 运行时读写收藏品
 
@@ -124,7 +130,7 @@ long endTick = Collectibles.getCooldownData(player).getCooldownEndTick(relic);
 | `underBurst` / `isUnderBreak` | 是否处于爆条 / 破条状态 |
 | `isImmune` / `setImmune` / `setAllImmune` / `setPermanentImmunity` | 免疫控制 |
 
-事件和实体扩展接口使用 `api.elemental.ElementType`；主动调用框架层 `EPManager` 时使用 `AbstractEPCapability.EPType`：`NERVOUS`、`CORROSION`、`BURN`、`NECROSIS`、`FRENZY`，另有 `empty` 占位类型，传入占位类型时不产生效果。
+事件、实体扩展和 `EPManager` 的按类型操作都可直接使用 `api.elemental.ElementType`，包括 `event.getType()`。`EPManager.getValue(entity, type)` 和 `EPCapability.getValue(type)` 对此类型均返回 `OptionalInt`：`EMPTY`、未挂载能力或找不到对应状态时无值；已挂载状态的剩余值为 0 时返回 `OptionalInt.of(0)`。旧 `EPType` 重载保留，旧查询仍分别回退到 `0` 和 `-1`。
 
 ### 自定义攻击与防御
 
@@ -135,8 +141,8 @@ long endTick = Collectibles.getCooldownData(player).getCooldownEndTick(relic);
 ### 典型用法
 
 ```java
-EPManager.hurtElemental(target, AbstractEPCapability.EPType.BURN, attacker, 200);
-int value = EPManager.getValue(target, AbstractEPCapability.EPType.NERVOUS);
+EPManager.hurtElemental(target, ElementType.BURN, attacker, 10);
+OptionalInt remaining = EPManager.getValue(target, ElementType.NERVOUS); // 有值且为 0 ≠ 无状态
 ```
 
 ## 目标生命与护盾
@@ -156,7 +162,7 @@ if (health != null) {
 
 `BabelCapability.getEP(living)` 返回 `EPCapability`，同样可能为 null。两者都由 Capability 系统自动挂到 `LivingEntity` 上并持久化，无需自行注册。
 
-默认先扣护盾，再扣目标生命（保留最后 1 点）；无法扣除时，执行已登记的备用复活，否则让死亡继续。`Post` 的结果依次可能是 `SHIELD`、`LIVES`、`REVIVED` 或 `FAIL`；不要取消 `Post`。参见[致命伤事件迁移示例](api-migration-1.5.0.md#致命伤保护与复活)。
+默认先扣护盾，再扣目标生命（保留最后 1 点）；无法扣除时，执行已登记的备用复活，否则让死亡继续。`Post` 的结果依次可能是 `SHIELD`、`LIVES`、`REVIVED` 或 `FAIL`；不要取消 `Post`。参见[致命伤事件迁移示例](api-migration-1.3.0.md#致命伤保护与复活)。
 
 ## 难度
 
@@ -203,8 +209,8 @@ int scaled = NDifficulty.multiplier(world, 10, new float[]{1.0F, 1.2F, 1.5F, 2.0
 
 ## 版本与兼容策略
 
-- 重构期间请用 `fg.deobf` 固定依赖到已验证的构建。例如，针对 `1.2.68` 验证后，下游可在 `mods.toml` 中用 `[1.2.68]` 精确匹配。
-- `1.5.0` 是重构目标，不是当前版本。后续升级逐版核对迁移指南，不预先声明兼容尚未验证的版本。
+- 重构期间请用 `fg.deobf` 固定依赖到已验证的构建。例如，针对 `1.2.81` 验证后，下游可在 `mods.toml` 中用 `[1.2.81]` 精确匹配。
+- `1.3.0` 是重构目标，不是当前版本。后续升级逐版核对迁移指南，不预先声明兼容尚未验证的版本。
 - MixinExtras 由 jarJar 内嵌提供，依赖方不要重复打包，否则会出现重复类。
 - 升级前先对照本指南的事件表检查是否有新增的取消语义或参数变化。
 
@@ -226,10 +232,16 @@ Capability 由实体加入世界时附加，刚创建尚未入世界、或实体
 
 不推荐。绕过 `EPManager` 会跳过事件、倍率与同步逻辑，行为与原版不一致。
 
+## 缚地与空地选敌
+
+缚地只有一个效果 ID：`babel:ground_bound`。英文 `Grounded` 为模组暂译。天生飞行自动识别 `FlyingMob`、`FlyingAnimal` 和注册了 `FLYING_SPEED` 属性的 `Mob`。实体类型标签 `#babel:airborne_units` 可补充其他飞行单位，默认包含蝙蝠、烈焰人、恼鬼和末影龙；无需地面标签。玩家正在用鞘翅滑翔时也可被缚地：施加成功即停止滑翔，效果期间不能重新展开鞘翅。仅穿戴鞘翅、跳跃或普通坠落不算滑翔；普通地面单位仍可在原版浮空时被缚地。
+
+有碰撞的飞行单位依靠重力下落，保留方块碰撞；无碰撞单位保留穿透，降到首次施加位置下方 5 格处（不低于世界最低建造高度）。刷新时长或等级不会重置起点。缚地不改写原版 `NoGravity`，也不封锁攻击。
+
+本模组按每级重量对应 0.2 有效击退抗性换算。施加时抗性 **> 0.6**，有限时长减半。缚地检查目标已有的药水效果：目标持有 `#babel:status_resistance` 中的效果，时长再减半；持有 `#babel:status_immunity` 中的效果则拒绝施加。两个药水效果标签由数据生成器生成，默认留空，供整合包追加；不把原版抗性提升或 Babel 元素抵抗当作状态抵抗。有限时长至少保留 1 tick，无限时长不参与折算。
+
 ## 兼容说明
 
 - 元素损伤、目标生命、护盾均为服务端结算，客户端只负责渲染，多人服务器下需客户端与服务端同时安装本模组。
 - 本模组通过 jarJar 内嵌 MixinExtras，作为依赖引入时不会把你的 MixinExtras 打包进本体。
-- 玩家无需安装 Jade、JEI。开发环境默认仅使用编译依赖；要联调完整模组，运行 `gradlew runClient -PdevCompatRuntime=true`。开关只向本项目的 `runtimeClasspath` 加入完整模组，不向下游发布运行时依赖；即使在发布时开启也一样。Jade 的编译 API 仍取自 `jade_version` 固定的 CurseMaven 文件。
-
-配置扩展请区分本机 HUD 的 CLIENT 与游戏数值的 COMMON；不要缓存从 `BabelConfig` 读到的值。配置迁移与 Mixin 降级范围见[迁移指南](api-migration-1.5.0.md)。
+配置扩展请区分本机 HUD 的 CLIENT 与游戏数值的 COMMON；不要缓存从 `BabelConfig` 读到的值。配置迁移与 Mixin 降级范围见[迁移指南](api-migration-1.3.0.md)。

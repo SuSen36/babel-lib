@@ -10,6 +10,9 @@ public final class BabelEntityTypeTags {
     private BabelEntityTypeTags() {
     }
 
+    /** 补充未被通用飞行判定覆盖的实体类型。 */
+    public static final TagKey<EntityType<?>> AIRBORNE_UNITS = create("airborne_units");
+
     /** Boss。 */
     public static final TagKey<EntityType<?>> FORGE_BOSSES = TagKey.create(
             Registries.ENTITY_TYPE, new ResourceLocation("forge", "bosses"));

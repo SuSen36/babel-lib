@@ -1,6 +1,7 @@
 package com.susen36.babel.datagen.tags;
 
 import com.susen36.babel.BabelMod;
+import com.susen36.babel.init.BabelEntityTypeTags;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
@@ -43,6 +44,8 @@ public class EntityTypeTagsProvider extends TagsProvider<EntityType<?>> {
                 .add(ResourceKey.create(Registries.ENTITY_TYPE, EntityType.getKey(EntityType.ENDER_DRAGON)))
                 .addTag(FORGE_BOSSES);
         tag(BYPASSES_DIFFICULTY);
+        tag(BabelEntityTypeTags.AIRBORNE_UNITS).add(entityTypeKey(EntityType.BAT), entityTypeKey(EntityType.BLAZE),
+                entityTypeKey(EntityType.VEX), entityTypeKey(EntityType.ENDER_DRAGON));
 
         tag(FORGE_BOSSES);
         tag(ELITE)

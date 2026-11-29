@@ -11,6 +11,9 @@
     "WitherBossMixin",
     "WitherSkullMixin"
   ],
+  "client": [
+    "MouseHandlerMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   },

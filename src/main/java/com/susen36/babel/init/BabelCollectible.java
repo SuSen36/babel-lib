@@ -174,6 +174,10 @@ public class BabelCollectible {
     public static RegistryObject<Item> DOLL_HOUSE;
     public static RegistryObject<Item> SPATIAL_ART_DISPLAY;
     public static RegistryObject<Item> DISASTERS_ORIGIN;
+    public static RegistryObject<Item> WATER_OF_LIFE;
+    public static RegistryObject<Item> ANTIQUE_COINS;
+    public static RegistryObject<Item> GREAT_BANSHEES_VEIL;
+    public static RegistryObject<Item> GALLERIA_STELLARIAS_SPLENDOR;
     public static RegistryObject<Item> NORTHWIND_CONSTRUCT;
     public static RegistryObject<Item> PRIED_OPEN_TOOLBOX;
     public static RegistryObject<Item> URSUS_BIG_BREAD;
@@ -333,6 +337,10 @@ public class BabelCollectible {
         DOLL_HOUSE = registrar.registerCollectible("doll_house", DollHouseItem::new);
         SPATIAL_ART_DISPLAY = registrar.registerCollectible("spatial_art_display", SpatialArtDisplayItem::new);
         DISASTERS_ORIGIN = registrar.registerCollectible("disasters_origin", DisastersOriginItem::new);
+        WATER_OF_LIFE = registrar.registerCollectible("water_of_life", WaterOfLifeItem::new);
+        ANTIQUE_COINS = registrar.registerCollectible("antique_coins", AntiqueCoinsItem::new);
+        GREAT_BANSHEES_VEIL = registrar.registerCollectible("great_banshees_veil", GreatBansheesVeilItem::new);
+        GALLERIA_STELLARIAS_SPLENDOR = registrar.registerCollectible("galleria_stellarias_splendor", GalleriaStellariasSplendorItem::new);
         NORTHWIND_CONSTRUCT = registrar.registerCollectible("northwind_construct", NorthwindConstructItem::new);
         PRIED_OPEN_TOOLBOX = registrar.registerCollectible("pried_open_toolbox", PriedOpenToolboxItem::new);
         URSUS_BIG_BREAD = registrar.registerCollectible("ursus_big_bread", UrsusBigBreadItem::new);

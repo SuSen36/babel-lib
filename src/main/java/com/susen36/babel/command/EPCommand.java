@@ -21,6 +21,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 
 import java.util.Arrays;
+import java.util.OptionalInt;
 
 public class EPCommand {
 
@@ -90,9 +91,9 @@ public class EPCommand {
             if (entity instanceof LivingEntity living) {
                 EPCapability ep = BabelCapability.getEP(living);
                 if (ep != null) {
-                    int before = ep.getValue(type);
+                    OptionalInt before = ep.getValue(type.apiType());
                     ep.heal(type, amount);
-                    if (ep.getValue(type) != before) {
+                    if (!ep.getValue(type.apiType()).equals(before)) {
                         singleCandidate = living;
                         executedCount++;
                     }
@@ -121,10 +122,11 @@ public class EPCommand {
             if (entity instanceof LivingEntity living) {
                 EPCapability ep = BabelCapability.getEP(living);
                 if (ep != null) {
-                    int value = ep.getValue(type);
-                    if (value < 0) {
+                    OptionalInt remaining = ep.getValue(type.apiType());
+                    if (remaining.isEmpty()) {
                         continue;
                     }
+                    int value = remaining.getAsInt();
                     total += value;
                     Component feedback = Component.translatable("command.ep.check", living.getDisplayName(), type.description(),
                             value, (int) BabelAttributes.getMaxElementalValue(living));

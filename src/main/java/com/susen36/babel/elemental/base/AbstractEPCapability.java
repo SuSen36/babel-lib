@@ -18,7 +18,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.common.util.INBTSerializable;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.EnumMap;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.function.Function;
 
 // 单类元素损伤的抽象实现：维护当前剩余值、上限、爆条与免疫状态及 NBT 序列化，
@@ -32,6 +34,20 @@ public abstract class AbstractEPCapability implements INBTSerializable<CompoundT
         NECROSIS(ElementType.NECROSIS, "necrosis", "necrosis", "dark", NecrosisInjury::new),
         FRENZY(ElementType.FRENZY, "frenzy", "frenzy", "anger", FrenzyInjury::new),
         EMPTY(ElementType.EMPTY, "empty", "empty", "empty", null);
+
+        private static final EnumMap<ElementType, EPType> BY_API = new EnumMap<>(ElementType.class);
+
+        static {
+            for (EPType type : values()) {
+                EPType previous = BY_API.put(type.apiType, type);
+                if (previous != null) {
+                    throw new IllegalStateException("Duplicate EP type for " + type.apiType);
+                }
+            }
+            if (BY_API.size() != ElementType.values().length) {
+                throw new IllegalStateException("Missing implementation for an ElementType");
+            }
+        }
 
         private final ElementType apiType;
         private final String nickName;
@@ -52,14 +68,7 @@ public abstract class AbstractEPCapability implements INBTSerializable<CompoundT
         }
 
         public static EPType fromApi(ElementType type) {
-            return switch (type) {
-                case NERVOUS -> NERVOUS;
-                case CORROSION -> CORROSION;
-                case BURN -> BURN;
-                case NECROSIS -> NECROSIS;
-                case FRENZY -> FRENZY;
-                case EMPTY -> EMPTY;
-            };
+            return Objects.requireNonNull(BY_API.get(type));
         }
 
         public String getNickName() {

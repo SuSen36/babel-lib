@@ -4,7 +4,6 @@ import com.susen36.babel.BabelMod;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -18,18 +17,11 @@ public class CollectibleKeyBindings {
     }
 
     @SubscribeEvent
-    public static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
-        event.register(OPEN_COLLECTIBLES);
-    }
-
-    @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase == TickEvent.Phase.END) {
             while (OPEN_COLLECTIBLES.consumeClick()) {
                 Minecraft minecraft = Minecraft.getInstance();
-                if (minecraft.screen instanceof CollectiblesScreen) {
-                    minecraft.setScreen(null);
-                } else if (minecraft.screen == null && minecraft.player != null) {
+                if (minecraft.screen == null && minecraft.player != null) {
                     minecraft.setScreen(new CollectiblesScreen(minecraft.player));
                 }
             }

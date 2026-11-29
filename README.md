@@ -5,7 +5,7 @@
 [![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1-62B47A.svg)](#环境要求)
 [![Forge](https://img.shields.io/badge/Forge-47.1.47%2B-orange.svg)](#环境要求)
 [![Java](https://img.shields.io/badge/Java-17-blue.svg)](#环境要求)
-[![Version](https://img.shields.io/badge/version-1.2.68-lightgrey.svg)](gradle.properties)
+[![Version](https://img.shields.io/badge/version-1.2.81-lightgrey.svg)](gradle.properties)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
 ---
@@ -19,7 +19,7 @@ Babel 脱胎于「水月与深蓝之树」主题模组（Caerula Arbor），现�
 - **给玩家**：安装即获得方舟式战斗体验与收藏品玩法。
 - **给开发者**：`com.susen36.babel.api` 提供可挂接的事件与注册入口，属性、Capability、网络同步、HUD、Jade 显示均已就绪。
 
-重构进度与待决方案见[设计缺陷 TODO](TODO.md)；受影响的下游模组请查阅[迁移指南](docs/api-migration-1.5.0.md)。游戏外插件读取默认小图的路径见[图标读取约定](docs/logo-resources.md)。
+重构进度与待决方案见[设计缺陷 TODO](TODO.md)；受影响的下游模组请查阅[迁移指南](docs/api-migration-1.3.0.md)。游戏外插件读取默认小图的路径见[图标读取约定](docs/logo-resources.md)。
 
 ## 特性
 
@@ -75,7 +75,7 @@ Babel 脱胎于「水月与深蓝之树」主题模组（Caerula Arbor），现�
 - 百余件收藏品，分四级：`NORMAL`、`RARE`、`ADVANCED`（可被配置禁用）、`CURSED`（诅咒，自动激活且名字染红）。
 - 每件收藏品可有**层数**（`Levels(min, max, default)`）、**冷却**、**持续时间**（默认 864000 tick ≈ 12 小时 / 36 游戏日）。
 - 获取途径：箱子战利品（默认独立判定 3 次，每次 30%）、怪物 / Boss 掉落（Boss 必掉高级藏品）、`/collectible give`。
-- 自带收藏品界面（默认 `C` 键），可查看已持有藏品、层数、冷却；坎诺特的「失与得」界面可用已有藏品交换随机藏品。
+- 自带收藏品界面（默认 `C`，可在「选项 → 控制 → 按键绑定 → Babel → 打开收藏品」中修改），可查看已持有藏品、层数、冷却；坎诺特的「失与得」界面可用已有藏品交换随机藏品。物品也可在服务端调用 `LostAndFound.open(serverPlayer)` 直接打开兑换，无需自行创建菜单。
 - 某些藏品带有特殊功能，详情见`docs/collectibles-effect/`
 - 注册 API 见下文[收藏品注册](#收藏品注册)。
 
@@ -92,7 +92,7 @@ Babel 脱胎于「水月与深蓝之树」主题模组（Caerula Arbor），现�
 ### 兼容与联动
 
 - **Jade**（软依赖）：三个 provider，分别显示元素损伤、实体抗性、实体状态；未安装 Jade 不影响运行。
-- **JEI**：仅编译期 API 依赖。
+- **JEI**：开发编译使用 API，开发运行默认加载完整模组；玩家无需安装。
 - **MixinExtras**：通过 jarJar 内嵌，无需玩家额外安装。
 
 ## 环境要求
@@ -106,29 +106,30 @@ Babel 脱胎于「水月与深蓝之树」主题模组（Caerula Arbor），现�
 
 ## 构建
 
+`src/generated/` 不提交到 Git。首次检出、清除生成目录或修改数据生成器后，先生成资源，再执行打包：
+
 ```bash
 # Windows
+gradlew.bat runData
 gradlew.bat build
 
 # macOS / Linux / Git Bash
+./gradlew runData
 ./gradlew build
 ```
 
-产物：`build/libs/babellib-1.20.1-forge-1.2.68.jar`。
+产物：`build/libs/babellib-1.20.1-forge-1.2.81.jar`。
 
 常用任务：
 
 | 任务 | 用途 |
 |---|---|
 | `gradlew build` | 编译 + 打包（含 `reobfJar` 重混淆） |
-| `gradlew runClient` | 启动开发客户端 |
-| `gradlew runClient -PdevCompatRuntime=true` | 开发联调：额外加载 JEI 与 Jade；默认不加载 |
+| `gradlew runClient` | 启动开发客户端，默认加载完整 JEI 和 Jade |
 | `gradlew runServer` | 启动开发服务端 |
 | `gradlew runData` | 运行数据生成器，输出到 `src/generated/resources` |
 | `gradlew publishToMavenLocal` | 发布到本地 Maven 仓库，供其他模组依赖 |
 
-> Jade 插件仍需解析编译期 Jade 依赖，关闭联调开关不等于可离线首次构建。
->
 > 首次构建需要联网下载 Forge、Mappings 与依赖，耗时较长。若 IDE 缺库，先 `gradlew --refresh-dependencies`。
 
 **编译期检查**：项目启用 ErrorProne + NullAway，NullAway 违规按 **ERROR** 处理，会直接中断构建。`build.gradle` 中已关闭一批框架必然触发的误报（`ReferenceEquality`、`UnusedMethod`、`FutureReturnValueIgnored` 等），新增代码请勿依赖这些开关兜底。
@@ -201,7 +202,7 @@ gradlew.bat build
 
 ## 开发者 API
 
-当前开发版本为 `1.2.68`，重构目标为 `1.5.0`。本次已修改事件 API；从 `1.2.6` 升级的模组若使用了受影响的签名，需重新编译，详见[重构迁移指南](docs/api-migration-1.5.0.md)。完整的依赖引入、事件时机与扩展流程见 [`docs/developer-guide.md`](docs/developer-guide.md)。
+当前开发版本为 `1.2.81`，重构目标为 `1.5.0`。本次已修改事件 API；从 `1.2.6` 升级的模组若使用了受影响的签名，需重新编译，详见[重构迁移指南](docs/api-migration-1.3.0.md)。完整的依赖引入、事件时机与扩展流程见 [`docs/developer-guide.md`](docs/developer-guide.md)。
 
 对外接口集中在 `api`（事件）、`collectible`（收藏品框架）、`elemental`（EPManager 等）、`capability` 与 `difficulty`；`client`、`mixin`、`datagen`、`init` 属内部实现，升级时可能变动。
 
@@ -258,10 +259,10 @@ Collectibles.activateAndSync(player, relic);           // 指令等场景直接�
 
 ```java
 // 施加 200 点燃烧损伤（attacker 可为 null）
-EPManager.hurtElemental(target, AbstractEPCapability.EPType.BURN, attacker, 200);
+EPManager.hurtElemental(target, ElementType.BURN, attacker, 200);
 
-int value = EPManager.getValue(target, AbstractEPCapability.EPType.NERVOUS);
-float progress = EPManager.getRemainProgress(target, AbstractEPCapability.EPType.NERVOUS);
+OptionalInt remaining = EPManager.getValue(target, ElementType.NERVOUS); // 有值且为 0 ≠ 无状态
+float progress = EPManager.getRemainProgress(target, ElementType.NERVOUS);
 
 // 目标生命 / 护盾
 HealthCapability health = BabelCapability.getHealth(entity);
@@ -277,7 +278,7 @@ if (health != null) {
 
 ```groovy
 dependencies {
-    implementation fg.deobf("com.susen36.babel:babel-lib:1.2.68")
+    implementation fg.deobf("com.susen36.babel:babel-lib:1.2.81")
 }
 ```
 

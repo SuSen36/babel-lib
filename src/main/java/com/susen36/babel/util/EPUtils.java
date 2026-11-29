@@ -6,6 +6,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.OptionalInt;
+
 public class EPUtils {
     // Suppresses default constructor, ensuring non-instantiability.
     private EPUtils() {
@@ -241,10 +243,9 @@ public class EPUtils {
         AbstractEPCapability.EPType lowest = AbstractEPCapability.EPType.EMPTY;
         int lowestValue = Integer.MAX_VALUE;
         for (AbstractEPCapability.EPType type : AbstractEPCapability.EPType.values()) {
-            if (type.isEmpty()) continue;
-            int value = EPManager.getValue(target, type);
-            if (value < lowestValue) {
-                lowestValue = value;
+            OptionalInt value = EPManager.getValue(target, type.apiType());
+            if (value.isPresent() && (lowest.isEmpty() || value.getAsInt() < lowestValue)) {
+                lowestValue = value.getAsInt();
                 lowest = type;
             }
         }
@@ -260,10 +261,9 @@ public class EPUtils {
         AbstractEPCapability.EPType highest = AbstractEPCapability.EPType.EMPTY;
         int highestValue = Integer.MIN_VALUE;
         for (AbstractEPCapability.EPType type : AbstractEPCapability.EPType.values()) {
-            if (type.isEmpty()) continue;
-            int value = EPManager.getValue(target, type);
-            if (value > highestValue) {
-                highestValue = value;
+            OptionalInt value = EPManager.getValue(target, type.apiType());
+            if (value.isPresent() && (highest.isEmpty() || value.getAsInt() > highestValue)) {
+                highestValue = value.getAsInt();
                 highest = type;
             }
         }

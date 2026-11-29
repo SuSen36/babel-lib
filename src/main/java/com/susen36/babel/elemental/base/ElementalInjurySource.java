@@ -13,7 +13,7 @@ import org.jetbrains.annotations.Nullable;
 public record ElementalInjurySource<T>(FactorType factor, @Nullable T source) implements ElementSource<T> {
 
     public static <T> ElementalInjurySource<T> from(LivingEntity direct, @Nullable LivingEntity indirect) {
-        return new ElementalInjurySource<>(FactorType.ENTITY_DIRECT, (T) direct);
+        return indirect == null ? new ElementalInjurySource<>(FactorType.ENTITY_DIRECT, (T) direct) : fromEntityIndirect(indirect);
     }
 
     public static <T> ElementalInjurySource<T> fromEntityIndirect(LivingEntity indirect) {

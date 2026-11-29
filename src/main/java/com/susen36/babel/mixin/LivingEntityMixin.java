@@ -1,6 +1,9 @@
 package com.susen36.babel.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.susen36.babel.effect.FragileMobEffect;
+import com.susen36.babel.effect.GroundBoundMobEffect;
 import com.susen36.babel.effect.InvisibleMobEffect;
 import com.susen36.babel.event.BabelEventFactory;
 import com.susen36.babel.init.BabelMobEffects;
@@ -10,6 +13,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -46,6 +50,11 @@ public abstract class LivingEntityMixin {
 
     @Shadow
     protected abstract void triggerItemUseEffects(ItemStack stack, int count);
+
+    @ModifyReturnValue(method = "getDamageAfterMagicAbsorb", at = @At("RETURN"))
+    private float applyFragile(float damage, DamageSource source, float incomingDamage) {
+        return FragileMobEffect.modifyIncomingDamage((LivingEntity) (Object) this, source, damage);
+    }
 
     @ModifyExpressionValue(method = "aiStep", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/LivingEntity;isImmobile()Z"))
@@ -96,6 +105,32 @@ public abstract class LivingEntityMixin {
         } else {
             feeblenessUseTickRemainder = 0.0D;
         }
+    }
+
+    @ModifyExpressionValue(method = {"travel", "getFluidFallingAdjustedMovement"}, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/LivingEntity;isNoGravity()Z"))
+    private boolean babel$useGravityWhileGroundBound(boolean noGravity) {
+        LivingEntity self = (LivingEntity) (Object) this;
+        return noGravity && (self.noPhysics || !GroundBoundMobEffect.isGroundBound(self));
+    }
+
+    @Inject(method = "onEffectRemoved", at = @At("TAIL"))
+    private void babel$endGroundBound(MobEffectInstance instance, CallbackInfo ci) {
+        if (instance.getEffect() instanceof GroundBoundMobEffect effect) {
+            effect.onRemoved((LivingEntity) (Object) this);
+        }
+    }
+
+    // 只在原版和 Forge 接受本次施加后替换浮空；若清除浮空被否决，也不写入缚地。
+    @ModifyExpressionValue(method = "addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;canBeAffected(Lnet/minecraft/world/effect/MobEffectInstance;)Z"))
+    private boolean babel$replaceLevitation(boolean accepted, MobEffectInstance incoming) {
+        LivingEntity target = (LivingEntity) (Object) this;
+        if (accepted && incoming.getEffect() instanceof GroundBoundMobEffect && !target.level().isClientSide()
+                && target.hasEffect(MobEffects.LEVITATION)) {
+            accepted = target.removeEffect(MobEffects.LEVITATION);
+        }
+        return accepted;
     }
 
     @ModifyVariable(method = "addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z", at = @At("HEAD"), argsOnly = true)

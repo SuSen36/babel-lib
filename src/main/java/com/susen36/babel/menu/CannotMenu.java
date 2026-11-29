@@ -1,10 +1,6 @@
 package com.susen36.babel.menu;
 
-import com.susen36.babel.collectible.CollectibleItem;
-import com.susen36.babel.collectible.CollectibleTiers;
-import com.susen36.babel.collectible.Collectibles;
 import com.susen36.babel.entity.CannotEntity;
-import com.susen36.babel.event.BabelEventFactory;
 import com.susen36.babel.init.BabelMenus;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -16,20 +12,15 @@ import net.minecraft.world.entity.npc.ClientSideMerchant;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.*;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.Merchant;
 import net.minecraft.world.item.trading.MerchantOffers;
-import net.minecraftforge.registries.RegistryObject;
 
 import javax.annotation.Nullable;
-import java.util.ArrayList;
-import java.util.List;
 
 public class CannotMenu extends AbstractContainerMenu {
     public static final int PAYMENT_SLOT = 0;
     public static final int RESULT_SLOT = 1;
-    public static final int LOST_AND_FOUND_ID = 1000;
     public static final int ATTACK_BUTTON_ID = -48;
     private static final double ATTACK_REACH_SQR = 81.0D;
     private static final int RESULT_CONTAINER_SLOT = 2;
@@ -114,8 +105,6 @@ public class CannotMenu extends AbstractContainerMenu {
         boolean result;
         if (id == ATTACK_BUTTON_ID) {
             result = this.attackTrader(player);
-        } else if (id >= LOST_AND_FOUND_ID) {
-            result = this.lostAndFoundExchange(player, id - LOST_AND_FOUND_ID);
         } else {
             this.setSelectionHint(id);
             this.tryMoveItems(id);
@@ -162,51 +151,6 @@ public class CannotMenu extends AbstractContainerMenu {
         } else {
             player.closeContainer();
         }
-    }
-
-    // index 为可交易藏品列表中的位置
-    private boolean lostAndFoundExchange(Player player, int index) {
-        boolean exchanged = false;
-        if (!player.level().isClientSide() && player instanceof ServerPlayer serverPlayer
-                && (this.traderEntity == null || this.traderEntity.hasLostAndFound())) {
-            Collectibles data = Collectibles.getData(player);
-            if (data != null) {
-                exchanged = this.exchangeCollectible(serverPlayer, data, index);
-            }
-        }
-        return exchanged;
-    }
-
-    private boolean exchangeCollectible(ServerPlayer player, Collectibles data, int index) {
-        List<Item> tradeable = new ArrayList<>();
-        List<Item> pool = new ArrayList<>();
-        for (RegistryObject<Item> entry : Collectibles.getRegistry().values()) {
-            Item candidate = entry.get();
-            if (data.isUsed(candidate)) {
-                tradeable.add(candidate);
-            } else if (candidate instanceof CollectibleItem collectible && collectible.getTier() != CollectibleTiers.CURSED) {
-                pool.add(candidate);
-            }
-        }
-        boolean exchanged = false;
-        if (index >= 0 && index < tradeable.size() && !pool.isEmpty()) {
-            Item lost = tradeable.get(index);
-            Item gained = BabelEventFactory.beforeLostAndFound(player, this.traderEntity, lost, pool.get(player.getRandom().nextInt(pool.size())));
-            // Pre 和移除通知都可能使原能力失效，不能用新挂载的状态完成旧交易。
-            if (gained instanceof CollectibleItem && Collectibles.getData(player) == data && data.isUsed(lost)) {
-                boolean removed = Collectibles.removeAndSync(player, lost);
-                if (removed && Collectibles.getData(player) == data) {
-                    exchanged = Collectibles.activateAndSync(player, gained);
-                }
-                if (exchanged) {
-                    if (this.traderEntity != null) {
-                        this.traderEntity.setHasLostAndFound(false);
-                    }
-                    BabelEventFactory.afterLostAndFound(player, this.traderEntity, lost, gained);
-                }
-            }
-        }
-        return exchanged;
     }
 
     @Override

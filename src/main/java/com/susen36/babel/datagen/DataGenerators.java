@@ -3,6 +3,7 @@ package com.susen36.babel.datagen;
 import com.susen36.babel.BabelMod;
 import com.susen36.babel.datagen.tags.DamageTypeTagsProvider;
 import com.susen36.babel.datagen.tags.EntityTypeTagsProvider;
+import com.susen36.babel.datagen.tags.MobEffectTagsProvider;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.data.PackOutput;
@@ -26,5 +27,6 @@ public class DataGenerators {
         generator.addProvider(event.includeServer(), new BabelLootModifierProvider(output));
         generator.addProvider(event.includeServer(), new DamageTypeTagsProvider(output, lookupProvider, existingFileHelper));
         generator.addProvider(event.includeServer(), new EntityTypeTagsProvider(output, lookupProvider, existingFileHelper));
+        generator.addProvider(event.includeServer(), new MobEffectTagsProvider(output, lookupProvider, existingFileHelper));
     }
 }

@@ -18,14 +18,23 @@ jobs:
           java-version: '17'
           cache: 'gradle'
 
+      - name: check elemental injury source identity
+        run: python3 tools/tests/test_review_d39_element_source.py
+
       - name: validate gradle wrapper
         uses: gradle/actions/wrapper-validation@v6
 
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
 
+      - name: generate data resources
+        run: ./gradlew runData --no-daemon
+
       - name: build
         run: ./gradlew build --no-daemon # --no-daemon 在 CI 环境中更稳定
+
+      - name: verify global loot modifiers in mod jars
+        run: python3 tools/check_loot_modifiers.py build/libs/*.jar
 
       - name: capture build artifacts
         uses: actions/upload-artifact@v7

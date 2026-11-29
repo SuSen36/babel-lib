@@ -2,20 +2,32 @@ package com.susen36.babel.event;
 
 import com.susen36.babel.BabelMod;
 import com.susen36.babel.api.event.*;
+import com.susen36.babel.collectible.CollectibleItem;
 import com.susen36.babel.collectible.Collectibles;
 import com.susen36.babel.init.BabelCollectible;
+import com.susen36.babel.init.BabelMobEffects;
 import com.susen36.babel.item.*;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.TickTask;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.phys.AABB;
 import net.minecraftforge.event.entity.EntityStruckByLightningEvent;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.living.MobEffectEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.registries.RegistryObject;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 // 具体收藏品的功能实现事件
 @Mod.EventBusSubscriber(modid = BabelMod.MODID)
@@ -92,10 +104,64 @@ public class CollectiblesEvents {
     }
 
     @SubscribeEvent
-    public static void onFloatStateExpired(@NotNull MobEffectEvent.Expired event) {
+    public static void onFloatStateAdded(MobEffectEvent.Added event) {
+        if (event.getOldEffectInstance() == null) {
+            dispatchFloatStateChange(event);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onFloatStateExpired(MobEffectEvent.Expired event) {
+        dispatchFloatStateChange(event);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    public static void onFloatStateRemoved(MobEffectEvent.Remove event) {
+        dispatchFloatStateChange(event);
+    }
+
+    private static void dispatchFloatStateChange(MobEffectEvent event) {
         MobEffectInstance instance = event.getEffectInstance();
-        if (instance != null) {
-            AncientFrescoItem.punishOnExpire(event.getEntity(), instance.getEffect());
+        if (instance != null && (instance.getEffect() == MobEffects.LEVITATION || instance.getEffect() == BabelMobEffects.MASS_LOSS.get())
+                && event.getEntity() instanceof Mob target && target.level() instanceof ServerLevel level && target.isAlive()) {
+            Player frescoOwner = findFloatEffectOwner(level, target, BabelCollectible.ANCIENT_FRESCO);
+            Player splendorOwner = findFloatEffectOwner(level, target, BabelCollectible.GALLERIA_STELLARIAS_SPLENDOR);
+            if (frescoOwner != null || splendorOwner != null) {
+                // Forge 在效果表变更前发事件；等遍历结束再造成伤害、施加沉默，并尊重移除事件的最终取消状态。
+                MinecraftServer server = level.getServer();
+                server.tell(new TickTask(server.getTickCount(), () -> {
+                    if (!event.isCanceled() && target.isAlive() && target.level() == level) {
+                        if (frescoOwner != null) {
+                            AncientFrescoItem.onFloatStateChanged(target, frescoOwner);
+                        }
+                        if (splendorOwner != null && target.isAlive()) {
+                            GalleriaStellariasSplendorItem.onFloatStateChanged(target, splendorOwner);
+                        }
+                    }
+                }));
+            }
+        }
+    }
+
+    private static @Nullable Player findFloatEffectOwner(ServerLevel level, Mob target, RegistryObject<Item> item) {
+        Player owner = null;
+        for (Player player : level.players()) {
+            if (player.isAlive() && !Collectibles.isEffectSuppressed(player) && Collectibles.isUsed(player, item)
+                    && CollectibleItem.CustomCollectibleItem.ENEMY_OF_PLAYER.test(target, player)
+                    && new AABB(player.position(), player.position())
+                            .inflate(CollectibleItem.CustomCollectibleItem.MONSTER_RANGE).intersects(target.getBoundingBox())) {
+                owner = player;
+                break;
+            }
+        }
+        return owner;
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public static void onStellariaVulnerableDamage(@NotNull LivingDamageEvent event) {
+        LivingEntity target = event.getEntity();
+        if (!target.level().isClientSide() && !(target instanceof Player) && GalleriaStellariasSplendorItem.isVulnerable(target)) {
+            event.setAmount(event.getAmount() * 1.3F);
         }
     }
 

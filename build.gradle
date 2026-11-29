@@ -134,11 +134,9 @@ dependencies {
     compileOnly(fg.deobf("mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}"))
     compileOnly fg.deobf("curse.maven:jade-324717:${jade_version}")
 
-    // -PdevCompatRuntime=true：仅在本地运行类路径加载完整模组，不加入发布依赖。
-    if (providers.gradleProperty('devCompatRuntime').orNull == 'true') {
-        devCompatMods fg.deobf("mezz.jei:jei-${minecraft_version}-forge:${jei_version}")
-        devCompatMods fg.deobf("curse.maven:jade-324717:${jade_version}")
-    }
+    // 以下模组仅加入本项目的开发运行类路径，不作为 Maven 依赖发布。
+    devCompatMods fg.deobf("mezz.jei:jei-${minecraft_version}-forge:${jei_version}")
+    devCompatMods fg.deobf("curse.maven:jade-324717:${jade_version}")
 }
 
 // This block of code expands all declared replace properties in the specified resource targets.

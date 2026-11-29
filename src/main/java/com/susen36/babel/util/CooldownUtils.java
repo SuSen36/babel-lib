@@ -1,17 +1,14 @@
 package com.susen36.babel.util;
 
-public class CooldownUtils {
-    private static long serverCurrentTick;
+import com.susen36.babel.client.ClientCooldownClock;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 
-    // Suppresses default constructor, ensuring non-instantiability.
+public class CooldownUtils {
     private CooldownUtils() {
     }
 
     public static long getServerCurrentTick() {
-        return serverCurrentTick;
-    }
-
-    public static void setServerCurrentTick(long serverCurrentTick) {
-        CooldownUtils.serverCurrentTick = serverCurrentTick;
+        return FMLEnvironment.dist == Dist.CLIENT ? ClientCooldownClock.currentTick() : 0L;
     }
 }

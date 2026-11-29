@@ -8,9 +8,12 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 @Mod.EventBusSubscriber(value = Dist.CLIENT, modid = BabelMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public class SleepingOverlay {
@@ -34,17 +37,19 @@ public class SleepingOverlay {
         }
     }
 
-    @Mod.EventBusSubscriber(value = Dist.CLIENT, modid = BabelMod.MODID)
-    public static class TickHandler {
-        @SubscribeEvent
-        public static void onClientTick(TickEvent.ClientTickEvent event) {
-            if (event.phase == TickEvent.Phase.END) {
-                Player player = Minecraft.getInstance().player;
-                if (player != null && player.hasEffect(BabelMobEffects.SLEEP.get())) {
-                    fadeTicks = Math.min(FADE_IN_TICKS, fadeTicks + 1);
-                } else if (fadeTicks > 0) {
-                    fadeTicks = Math.max(0, fadeTicks - FADE_OUT_STEP);
-                }
+    @SubscribeEvent
+    public static void onClientSetup(FMLClientSetupEvent event) {
+        event.enqueueWork(() -> MinecraftForge.EVENT_BUS.addListener(
+                EventPriority.NORMAL, false, TickEvent.ClientTickEvent.class, SleepingOverlay::onClientTick));
+    }
+
+    private static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) {
+            Player player = Minecraft.getInstance().player;
+            if (player != null && player.hasEffect(BabelMobEffects.SLEEP.get())) {
+                fadeTicks = Math.min(FADE_IN_TICKS, fadeTicks + 1);
+            } else if (fadeTicks > 0) {
+                fadeTicks = Math.max(0, fadeTicks - FADE_OUT_STEP);
             }
         }
     }

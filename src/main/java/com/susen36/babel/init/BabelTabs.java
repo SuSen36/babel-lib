@@ -21,7 +21,9 @@ public class BabelTabs {
                     .icon(() -> new ItemStack(BabelCollectible.KETTLE.get()))
                     .displayItems((parameters, output) -> {
                         for (RegistryObject<Item> item : Collectibles.getCollectibleItems()) {
-                            output.accept(item.get());
+                            if (BabelMod.MODID.equals(item.getId().getNamespace())) {
+                                output.accept(item.get());
+                            }
                         }
                     }).build());
 

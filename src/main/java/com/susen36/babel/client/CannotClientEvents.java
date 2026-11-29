@@ -1,6 +1,7 @@
 package com.susen36.babel.client;
 
 import com.susen36.babel.BabelMod;
+import com.susen36.babel.client.collectible.LostAndFoundScreen;
 import com.susen36.babel.client.gui.CannotScreen;
 import com.susen36.babel.client.model.CannotModel;
 import com.susen36.babel.client.renderer.CannotRenderer;
@@ -36,6 +37,7 @@ public class CannotClientEvents {
     public static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             MenuScreens.register(BabelMenus.CANNOT.get(), CannotScreen::new);
+            MenuScreens.register(BabelMenus.LOST_AND_FOUND.get(), LostAndFoundScreen::new);
             ItemProperties.register(BabelCollectible.ROCK_HORN.get(), new ResourceLocation("tooting"),
                     (stack, level, entity, seed) -> entity != null && entity.isUsingItem() && entity.getUseItem() == stack ? 1.0F : 0.0F);
         });

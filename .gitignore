@@ -40,7 +40,7 @@ runs/
 logs/
 crash-reports/
 mcmodsrepo/
-src/generated/resources/.cache/
+/src/generated/
 
 *.class
 *.log

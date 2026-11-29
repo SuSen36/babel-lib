@@ -5,7 +5,6 @@ import com.susen36.babel.capability.ep.EPCapability;
 import com.susen36.babel.capability.health.HealthCapability;
 import com.susen36.babel.collectible.Collectibles;
 import com.susen36.babel.network.receive.*;
-import com.susen36.babel.util.CooldownUtils;
 import com.susen36.babel.util.RobberyClientUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.ListTag;
@@ -63,10 +62,6 @@ public class ClientPacketHandler {
         if (item != null) {
             Minecraft.getInstance().gameRenderer.displayItemActivation(item.getDefaultInstance());
         }
-    }
-
-    public static void handle(CooldownSyncMessage message) {
-        CooldownUtils.setServerCurrentTick(message.currentTick);
     }
 
     public static void handle(RobberyRestrictionSyncMessage message) {

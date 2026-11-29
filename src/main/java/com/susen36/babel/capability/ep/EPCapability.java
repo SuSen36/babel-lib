@@ -2,6 +2,7 @@ package com.susen36.babel.capability.ep;
 
 import com.mojang.datafixers.util.Pair;
 import com.susen36.babel.BabelMod;
+import com.susen36.babel.api.elemental.ElementType;
 import com.susen36.babel.api.elemental.HurtResult;
 import com.susen36.babel.api.event.ElementEvent;
 import com.susen36.babel.elemental.*;
@@ -19,6 +20,7 @@ import net.minecraftforge.common.util.INBTSerializable;
 import javax.annotation.Nullable;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.function.Consumer;
 
 // 单实体的元素损伤容器：按类型持有五份损伤状态，负责自然回复、破条计时与客户端同步。
@@ -70,11 +72,15 @@ public class EPCapability implements INBTSerializable<CompoundTag> {
         return underBreakTick > 0;
     }
 
+    /** EMPTY 或未附有该类型的状态时无值；0 是有效剩余值。 */
+    public OptionalInt getValue(ElementType type) {
+        AbstractEPCapability state = type == ElementType.EMPTY ? null : getEP(AbstractEPCapability.EPType.fromApi(type));
+        return state == null ? OptionalInt.empty() : OptionalInt.of(state.getValue());
+    }
+
+    /** 兼容旧调用：缺失时返回 -1。 */
     public int getValue(AbstractEPCapability.EPType pType) {
-        if (pType.isEmpty()) return -1;
-        AbstractEPCapability ep = EP_TYPES.get(pType);
-        if (ep != null) return ep.getValue();
-        return -1;
+        return getValue(pType.apiType()).orElse(-1);
     }
 
     public boolean hurt(AbstractEPCapability.EPType pType, ElementalInjurySource<?> pSource, int pAmount) {
