@@ -6,6 +6,7 @@ import com.susen36.babel.api.event.LifePointConsumeEvent;
 import com.susen36.babel.difficulty.NDifficulty;
 import com.susen36.babel.event.BabelEventFactory;
 import com.susen36.babel.network.BabelNetwork;
+import jdk.jfr.Unsigned;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -351,7 +352,8 @@ public class CollectibleItem extends Item implements CollectibleLike {
         }
 
         public record AttributeBonus(Attribute attribute,
-                                     double perStack, AttributeModifier.Operation operation,
+                                     double perStack,
+                                     AttributeModifier.Operation operation,
                                      AttributeStacks stacks) {
         }
 
@@ -652,6 +654,162 @@ public class CollectibleItem extends Item implements CollectibleLike {
         }
 
     }
+
+    /**
+     * 次数盾接口
+     */
+    private interface Shield {
+        int getRemainingLayers(Player player);
+        boolean use(Player player);
+        boolean refreshLayers(Player player);
+    }
+
+    /**
+     * 护盾收藏品：实现 {@link Shield}，用以管理来自该收藏品的护盾。
+     * <p>
+     * 其他效果直接继承{@code CustomCollectibleItem}。
+     */
+    public abstract static class CustomShieldCollectibleItem extends CustomCollectibleItem implements Shield {
+
+        public CustomShieldCollectibleItem(Properties properties, int useTicks, boolean canAlwaysUse, CollectibleTiers tier, Levels levels, CollectibleActivation activation, int initialShieldLayers) {
+            super(properties, useTicks, canAlwaysUse, tier, levels, activation);
+            INITIAL_SHIELD_LAYERS = initialShieldLayers;
+        }
+
+        /** 通用附属数据键 */
+        public static final String SHIELD_LAYERS = "shield_layers";
+
+        /** 初始护盾层数 */
+        @Unsigned
+        protected final int INITIAL_SHIELD_LAYERS;
+
+        /** 获取{@code Collectibles}中的护盾层数 */
+        @Override
+        public int getRemainingLayers(Player player) {
+            return Collectibles.getIntOrDefault(player, this, SHIELD_LAYERS, 0);
+        }
+
+        /** 消耗护盾层数，并同步 */
+        @Override
+        public boolean use(Player player) {
+            Collectibles data = Collectibles.getData(player);
+            if (!player.level().isClientSide && data != null) {
+                int layers = data.getInt(this, SHIELD_LAYERS, 0);
+                if (layers <= 0) {
+                    return false;
+                }
+                data.putInt(this, SHIELD_LAYERS, layers - 1);
+                BabelNetwork.syncCollectibles(player);
+                return true;
+            }
+            return false;
+        }
+
+        //TODO 关联使用阻止
+        /** 重置护盾层数，并同步 */
+        @Override
+        public boolean refreshLayers(Player player) {
+            Collectibles data = Collectibles.getData(player);
+            if (!player.level().isClientSide && data != null) {
+                if (data.getInt(this, SHIELD_LAYERS, 0) == INITIAL_SHIELD_LAYERS) {
+                    return false;
+                }
+                data.putInt(this,SHIELD_LAYERS, INITIAL_SHIELD_LAYERS);
+                BabelNetwork.syncCollectibles(player);
+                return true;
+            }
+            return false;
+        }
+
+    }
+
+    /**
+     * 屏障接口
+     */
+    private interface Barrier {
+        double getConsumedBarrier(Player player);
+        double getRemainingBarrier(Player player);
+        double updateRemainingBarrier(Player player, double barrierNow);
+        float use(Player player, float damage);
+        boolean refreshBarrier(Player player);
+    }
+
+    /**
+     * 屏障收藏品：实现 {@link Barrier}，用以管理来自该收藏品的屏障。
+     * <p>
+     * 其他效果直接继承{@code CustomCollectibleItem}。
+     */
+    public abstract static class CustomBarrierCollectibleItem extends CustomCollectibleItem implements Barrier {
+
+        public CustomBarrierCollectibleItem(Properties properties, int useTicks, boolean canAlwaysUse, CollectibleTiers tier, Levels levels, CollectibleActivation activation) {
+            super(properties, useTicks, canAlwaysUse, tier, levels, activation);
+        }
+
+        /** 通用附属数据键 */
+        public static final String REMAINING_BARRIER = "barrier_remaining";
+        public static final String CONSUMED_BARRIER = "consumed_barrier";
+
+        /** 获取已消耗屏障量 */
+        @Override
+        public double getConsumedBarrier(Player player){
+            return Collectibles.getDoubleOrDefault(player, this, CONSUMED_BARRIER, 0);
+        }
+
+        /** 获取剩余屏障量 */
+        @Override
+        public double getRemainingBarrier(Player player) {
+            return Collectibles.getDoubleOrDefault(player, this, REMAINING_BARRIER, 0);
+        }
+
+        /** 更新剩余屏障量 */
+        @Override
+        public double updateRemainingBarrier(Player player, double RemainingBarrier) {
+            Collectibles data = Collectibles.getData(player);
+            if (!player.level().isClientSide && data != null){
+                data.putDouble(this, REMAINING_BARRIER, RemainingBarrier);
+                BabelNetwork.syncCollectibles(player);
+            }
+            return RemainingBarrier;
+        }
+
+        /** 消耗屏障量，并同步 */
+        @Override
+        public float use(Player player, float damage) {
+            Collectibles data = Collectibles.getData(player);
+            if (!player.level().isClientSide && data != null) {
+                double remainingBarrier = data.getDouble(this, REMAINING_BARRIER, 0);
+                double consumedBarrier = data.getDouble(this, CONSUMED_BARRIER, 0);
+                if (remainingBarrier > 0 && remainingBarrier >= damage){
+                    data.putDouble(this, REMAINING_BARRIER, remainingBarrier - damage);
+                    data.putDouble(this, CONSUMED_BARRIER, consumedBarrier + damage);
+                    BabelNetwork.syncCollectibles(player);
+                    return 0;
+                }else {
+                    damage = (float) (damage - remainingBarrier);
+                    data.putDouble(this, CONSUMED_BARRIER, consumedBarrier + remainingBarrier);
+                    BabelNetwork.syncCollectibles(player);
+                }
+            }
+            return damage;
+        }
+
+        //TODO 关联使用阻止
+        /** 重置已消耗屏障量 */
+        @Override
+        public boolean refreshBarrier(Player player) {
+            Collectibles data = Collectibles.getData(player);
+            if (!player.level().isClientSide && data != null){
+                double consumedBarrier = data.getDouble(this, CONSUMED_BARRIER, 0);
+                if(consumedBarrier > 0){
+                    data.putDouble(this, CONSUMED_BARRIER, 0);
+                    BabelNetwork.syncCollectibles(player);
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
 
     public record Levels(int minLevel, int maxLevel, int defaultLevel) {
     }

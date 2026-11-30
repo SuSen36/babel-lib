@@ -7,15 +7,13 @@ import com.susen36.babel.collectible.CollectibleTiers;
 import com.susen36.babel.init.BabelAttributes;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-public class LivingWoodplateItem extends CollectibleItem.CustomCollectibleItem {
-
-    private static final double BARRIER_RATIO = 0.5;
+public class LivingWoodplateItem extends CollectibleItem.CustomBarrierCollectibleItem {
 
     public LivingWoodplateItem() {
         super(new Item.Properties().stacksTo(1), 25, false, CollectibleTiers.RARE, new CollectibleItem.Levels(0, 1, 0),
@@ -24,22 +22,20 @@ public class LivingWoodplateItem extends CollectibleItem.CustomCollectibleItem {
                         .particle(ParticleTypes.COMPOSTER, 72)
                         .showOverlay(true)
                         .build());
+        addConditionalAttributeModifier(BabelAttributes.BARRIER.get(),0.01, AttributeModifier.Operation.ADDITION,
+                (player, self) -> {
+            updateRemainingBarrier(player, player.getMaxHealth() * 0.5 - getConsumedBarrier(player));
+            return (int) (100 * getRemainingBarrier(player));
+        });
     }
 
     @Override
     public void onEffectStarted(ItemStack stack, Level level, Player player) {
-        grantBarrier(player);
+        refreshBarrier(player);
     }
 
     @Override
     public void onLifePointLoss(LifePointConsumeEvent event, Player player, int layer) {
-        grantBarrier(player);
-    }
-
-    private void grantBarrier(Player player) {
-        AttributeInstance instance = player.getAttribute(BabelAttributes.BARRIER.get());
-        if (instance != null) {
-            instance.setBaseValue(instance.getBaseValue() + player.getMaxHealth() * BARRIER_RATIO);
-        }
+        refreshBarrier(player);
     }
 }

@@ -37,6 +37,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.math.BigInteger;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -82,6 +83,7 @@ public class Collectibles implements INBTSerializable<ListTag> {
     private static final String COOLDOWN = "cooldown";
     private static final String DURATION = "duration";
     private static final String CONFIGURED_DURATION = "configured_duration";
+    private static final String EXTRA = "extra";
 
     // 激活、层数与冷却必须同步生命周期，同源存储避免平行数据不同步
     private final HashMap<Item, CollectibleState> states = new HashMap<>();
@@ -96,6 +98,8 @@ public class Collectibles implements INBTSerializable<ListTag> {
         long cooldownEndTick;
         long cooldownDuration;
         long configuredDuration;
+        /** 通用附属数据，内部即 HashMap&lt;String, Tag&gt;，随收藏品状态一起序列化/同步。 */
+        CompoundTag extra = new CompoundTag();
 
         CollectibleState(int layer) {
             this.layer = layer;
@@ -222,6 +226,31 @@ public class Collectibles implements INBTSerializable<ListTag> {
     public static int getLayerOrDefault(Player player, Item item) {
         Collectibles data = getData(player);
         return data != null ? data.layer.getLayer(item) : item instanceof CollectibleLike collectible ? collectible.defaultLevel() : 0;
+    }
+
+    /** 读取通用附属数据中的整型值；不存在时返回默认值。客户端可用。 */
+    public static int getIntOrDefault(@NotNull Player player, @NotNull Item item, @NotNull String key, int defaultValue) {
+        Collectibles data = getData(player);
+        return data != null ? data.getInt(item, key, defaultValue) : defaultValue;
+    }
+
+    public static double getDoubleOrDefault(@NotNull Player player, @NotNull Item item, @NotNull String key, double defaultValue){
+        Collectibles data = getData(player);
+        return data != null ? data.getDouble(item, key, defaultValue) : defaultValue;
+    }
+
+    /**
+     * 修改通用附属数据并同步；仅服务端生效。
+     * <p>用法：{@code updateExtraAndSync(player, item, tag -> tag.putInt("shield_layers", 2));}
+     */
+    public static boolean updateExtraAndSync(@NotNull Player player, @NotNull Item item, @NotNull Consumer<CompoundTag> mutation) {
+        Collectibles data = getData(player);
+        if (!player.level().isClientSide && data != null) {
+            mutation.accept(data.getExtra(item));
+            BabelNetwork.syncCollectibles(player);
+            return true;
+        }
+        return false;
     }
 
     public static Tag serializeStates(@NotNull Player player) {
@@ -432,6 +461,52 @@ public class Collectibles implements INBTSerializable<ListTag> {
         });
     }
 
+    /** 可写视图：通用附属数据（HashMap&lt;String, Tag&gt;）；不存在时自动创建状态。 */
+    public @NotNull CompoundTag getExtra(@NotNull Item item) {
+        return ensureState(item).extra;
+    }
+
+    /** 只读视图：不存在时返回空 tag，不会创建状态。 */
+    public @NotNull CompoundTag peekExtra(@NotNull Item item) {
+        CollectibleState state = states.get(item);
+        return state != null ? state.extra : new CompoundTag();
+    }
+
+    public int getInt(@NotNull Item item, @NotNull String key, int defaultValue) {
+        CollectibleState state = states.get(item);
+        return state != null && state.extra.contains(key, Tag.TAG_INT) ? state.extra.getInt(key) : defaultValue;
+    }
+
+    public void putInt(@NotNull Item item, @NotNull String key, int value) {
+        ensureState(item).extra.putInt(key, value);
+    }
+
+
+    public double getDouble(@NotNull Item item, @NotNull String key, double defaultValue){
+        CollectibleState state = states.get(item);
+        return state != null && state.extra.contains(key, Tag.TAG_DOUBLE) ? state.extra.getDouble(key) : defaultValue;
+    }
+
+    public void putDouble(@NotNull Item item, @NotNull String key, double value) {
+        ensureState(item).extra.putDouble(key, value);
+    }
+
+    public @Nullable Tag getTag(@NotNull Item item, @NotNull String key) {
+        CollectibleState state = states.get(item);
+        return state != null ? state.extra.get(key) : null;
+    }
+
+    public void putTag(@NotNull Item item, @NotNull String key, @NotNull Tag value) {
+        ensureState(item).extra.put(key, value);
+    }
+
+    public void removeTag(@NotNull Item item, @NotNull String key) {
+        CollectibleState state = states.get(item);
+        if (state != null) {
+            state.extra.remove(key);
+        }
+    }
+
     private static @Nullable ResourceLocation getIdByItem(@NotNull Item item) {
         ResourceLocation key = BuiltInRegistries.ITEM.getKey(item);
         RegistryObject<Item> entry = getRegistry().get(key);
@@ -470,6 +545,7 @@ public class Collectibles implements INBTSerializable<ListTag> {
             tag.putLong(COOLDOWN, state.cooldownEndTick);
             tag.putLong(DURATION, state.cooldownDuration);
             tag.putLong(CONFIGURED_DURATION, state.configuredDuration);
+            tag.put(EXTRA, state.extra.copy());
             list.add(tag);
         }
         return list;
@@ -503,6 +579,9 @@ public class Collectibles implements INBTSerializable<ListTag> {
                 state.cooldownDuration = tag.getLong(DURATION);
                 state.configuredDuration = tag.contains(CONFIGURED_DURATION, Tag.TAG_LONG)
                         ? tag.getLong(CONFIGURED_DURATION) : state.cooldownDuration;
+                if (tag.contains(EXTRA, Tag.TAG_COMPOUND)) {
+                    state.extra = tag.getCompound(EXTRA).copy();
+                }
                 states.put(item, state);
             }
         }
