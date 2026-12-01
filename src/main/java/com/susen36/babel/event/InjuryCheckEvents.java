@@ -4,6 +4,7 @@ import com.susen36.babel.BabelMod;
 import com.susen36.babel.collectible.CollectibleItem;
 import com.susen36.babel.collectible.Collectibles;
 import com.susen36.babel.init.*;
+import com.susen36.babel.mixin.LivingEntityAccessor;
 import com.susen36.babel.util.DataUtils;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.server.level.ServerLevel;
@@ -16,7 +17,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -30,13 +33,12 @@ public class InjuryCheckEvents {
 
     /**
      * 默认检查顺序：
-     * 闪避，
      * 次数盾，
      * 抗性，
      * 屏障
+     * <p>闪避见 {@link #onLivingAttack(LivingAttackEvent)}
      */
     private static void defaultCheck(LivingDamageEvent event) {
-        defaultDodgeCheck(event);
         defaultShieldCheck(event);
         defaultResistanceCheck(event);
         defaultBarrierCheck(event);
@@ -168,11 +170,25 @@ public class InjuryCheckEvents {
     }
 
     /**
+     * 闪避在 {@link LivingAttackEvent} 阶段判定。
+     * <p>
+     * 通过手动加入间隔避免史莱姆tick数的攻击
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onLivingAttack(LivingAttackEvent event) {
+        defaultDodgeCheck(event);
+    }
+
+    /**
      * 默认闪避检查
      */
-    private static void defaultDodgeCheck(LivingDamageEvent event) {
-        DamageSource source = event.getSource();
+    private static void defaultDodgeCheck(LivingAttackEvent event) {
         LivingEntity entity = event.getEntity();
+        DamageSource source = event.getSource();
+        if (entity.level().isClientSide || entity.invulnerableTime > 10) {
+            // 只在服务端判定；受击间隔内交给原版逻辑，不重复掷骰
+            return;
+        }
         AttributeInstance dodgeRate = entity.getAttribute(DataUtils.isMagic(source) ? BabelAttributes.MAGIC_MISS_RATE.get() : BabelAttributes.PHYSICAL_MISS_RATE.get());
         if (!event.isCanceled() && dodgeRate != null && dodgeRate.getValue() > 0
                 && !source.is(BabelDamageTags.BYPASS_MISS)
@@ -185,6 +201,8 @@ public class InjuryCheckEvents {
             }
             BabelEventFactory.postDodge(entity, source);
             event.setCanceled(true);
+            entity.invulnerableTime = 20;
+            ((LivingEntityAccessor) entity).setLastHurt(event.getAmount());
         }
     }
 }
