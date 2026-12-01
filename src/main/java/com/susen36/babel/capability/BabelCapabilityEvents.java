@@ -3,16 +3,20 @@ package com.susen36.babel.capability;
 import com.susen36.babel.BabelMod;
 import com.susen36.babel.capability.ep.EPCapability;
 import com.susen36.babel.capability.health.HealthCapability;
+import com.susen36.babel.collectible.CollectibleAttributes;
 import com.susen36.babel.collectible.Collectibles;
 import com.susen36.babel.entity.robbery.RobberyCapability;
 import com.susen36.babel.init.BabelAttributes;
+import com.susen36.babel.item.RoyalFateItem;
 import com.susen36.babel.network.BabelNetwork;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -34,7 +38,11 @@ public class BabelCapabilityEvents {
             }
             HealthCapability health = BabelCapability.getHealth(living);
             if (health != null) {
-                if (living instanceof Player) {
+                if (living instanceof Player player) {
+                    //避免AttributesModifier夹取，导致数值丢失
+                    CollectibleAttributes.reconcile(player);
+                    //王命凡形modifier重載
+                    RoyalFateItem.applyMaxLifePointFix(player);
                     health.setLives(health.getLives());
                 }
                 health.sync();
@@ -42,6 +50,19 @@ public class BabelCapabilityEvents {
             if (living instanceof Player player) {
                 BabelNetwork.syncCollectibles(player);
             }
+        }
+    }
+
+    /**
+     * 死亡时丢弃皇家命运的累计兑换数据（上限惩罚）。
+     * <p>LOWEST 优先级：此时复活类逻辑（护盾/目标生命）已经决定是否取消死亡，
+     * 被复活取消的死亡不清理。
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onLivingDeath(LivingDeathEvent event) {
+        if (!event.isCanceled() && !event.getEntity().level().isClientSide
+                && event.getEntity() instanceof Player player) {
+            RoyalFateItem.clearMaxLifePointFix(player);
         }
     }
 

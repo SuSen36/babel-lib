@@ -35,12 +35,12 @@ public class MedicineSticksItem extends CollectibleItem.CustomShieldCollectibleI
 
     @Override
     public void onEffectStarted(ItemStack stack, Level level, Player player) {
-        this.refreshLayers(player);
+        refreshLayers(player);
     }
 
     @Override
     public void onLifePointLoss(LifePointConsumeEvent event, Player player, int layer) {
-        this.refreshLayers(player);
+        refreshLayers(player);
     }
 
 }
