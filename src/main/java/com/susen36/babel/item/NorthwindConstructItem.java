@@ -1,5 +1,6 @@
 package com.susen36.babel.item;
 
+import com.susen36.babel.BabelMod;
 import com.susen36.babel.collectible.CollectibleActivation;
 import com.susen36.babel.collectible.CollectibleItem;
 import com.susen36.babel.collectible.CollectibleTiers;
@@ -17,8 +18,8 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 public class NorthwindConstructItem extends CollectibleItem.CustomCollectibleItem {
-    private static final String MACHINA_TRIGGERED_KEY = "babel:northwind_machina_triggered";
-    private static final String APPARITION_TRIGGERED_KEY = "babel:northwind_apparition_triggered";
+    private static final String MACHINA_TRIGGERED_KEY = BabelMod.MODID + ":northwind_machina_triggered";
+    private static final String APPARITION_TRIGGERED_KEY = BabelMod.MODID + ":northwind_apparition_triggered";
     private static final int FREEZE_DURATION_TICKS = 300;
     private static final int FEAR_DURATION_TICKS = 100;
     private static final int TICKS_PER_SECOND = 20;
